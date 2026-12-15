@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-dza
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.dzamarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-dza")
+  (:iri-base "https://itonami.cloud/ns/dza-market-entry-compliance#")
+
+  (class :dza-market-entry-compliance/MarketEntryEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:dza-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :dza-market-entry-compliance/entityId)
+    (:required [:dza-market-entry-compliance/entityId :dza-market-entry-compliance/legalName :dza-market-entry-compliance/nifNumber :dza-market-entry-compliance/nifVerified :dza-market-entry-compliance/registrationDate :dza-market-entry-compliance/currentPhase :dza-market-entry-compliance/iso3166Code :dza-market-entry-compliance/governorId :dza-market-entry-compliance/cultureItemId])
+    (:invariant "An entity must have a valid NIF before advancing past the registration phase; phase transitions must follow the defined phaseOrder sequence.")
+    (:meaning "governor"))
+
+  (class :dza-market-entry-compliance/StatuteComplianceRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:dza-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :dza-market-entry-compliance/complianceId)
+    (:required [:dza-market-entry-compliance/complianceId :dza-market-entry-compliance/statuteCode :dza-market-entry-compliance/complianceStatus :dza-market-entry-compliance/verifiedAt :dza-market-entry-compliance/sourceUrl :dza-market-entry-compliance/retrievedAt :dza-market-entry-compliance/entityId])
+    (:invariant "Every statute compliance record must cite a sourceUrl that was actually fetched and read on retrievedAt; no fabricated spec-basis is permitt")
+    (:meaning "validator"))
+
+  (class :dza-market-entry-compliance/RegionalCultureItem
+    (:extends [:kotoba/Resource])
+    (:implements [:dza-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :dza-market-entry-compliance/cultureItemId)
+    (:required [:dza-market-entry-compliance/cultureItemId :dza-market-entry-compliance/category :dza-market-entry-compliance/nameArabic :dza-market-entry-compliance/nameFrench :dza-market-entry-compliance/summary :dza-market-entry-compliance/sourceUrl :dza-market-entry-compliance/retrievedAt])
+    (:invariant "Every culture catalog item must have a sourceUrl and retrievedAt; items not present in culture.facts/catalog have no spec-basis and must nev")
+    (:meaning "validator"))
+
+  (class :dza-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:dza-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :dza-market-entry-compliance/phaseId)
+    (:required [:dza-market-entry-compliance/phaseId :dza-market-entry-compliance/phaseName :dza-market-entry-compliance/phaseOrder :dza-market-entry-compliance/isTerminal :dza-market-entry-compliance/entryCriteria :dza-market-entry-compliance/exitCriteria :dza-market-entry-compliance/entityId])
+    (:invariant "Audit ledger entries are immutable once written; the immutable flag is always true and no update action may modify an existing entry.")
+    (:meaning "governor"))
+
+  (class :dza-market-entry-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:dza-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :dza-market-entry-compliance/governorId)
+    (:required [:dza-market-entry-compliance/governorId :dza-market-entry-compliance/governorName :dza-market-entry-compliance/iso3166Code :dza-market-entry-compliance/lastRunAt :dza-market-entry-compliance/active :dza-market-entry-compliance/contractVersion])
+    (:invariant "The compliance governor must validate that all phase transitions conform to the governor contract version before committing state changes.")
+    (:meaning "governor"))
+
+  (class :dza-market-entry-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:dza-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :dza-market-entry-compliance/ledgerEntryId)
+    (:required [:dza-market-entry-compliance/ledgerEntryId :dza-market-entry-compliance/actionType :dza-market-entry-compliance/actorId :dza-market-entry-compliance/occurredAt :dza-market-entry-compliance/payloadHash :dza-market-entry-compliance/immutable :dza-market-entry-compliance/complianceId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable entry in the compliance audit ledger, recording state transitions and governance decisions."))
+
+  (relation :dza-market-entry-compliance/entityHasComplianceRecord
+    (:from :dza-market-entry-compliance/MarketEntryEntity)
+    (:to :dza-market-entry-compliance/StatuteComplianceRecord)
+    (:foreign-key :dza-market-entry-compliance/entityId))
+
+  (relation :dza-market-entry-compliance/entityInPhase
+    (:from :dza-market-entry-compliance/MarketEntryEntity)
+    (:to :dza-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :dza-market-entry-compliance/entityId))
+
+  (relation :dza-market-entry-compliance/governorOverseesEntity
+    (:from :dza-market-entry-compliance/ComplianceGovernor)
+    (:to :dza-market-entry-compliance/MarketEntryEntity)
+    (:foreign-key :dza-market-entry-compliance/governorId))
+
+  (relation :dza-market-entry-compliance/complianceRecordAuditedBy
+    (:from :dza-market-entry-compliance/StatuteComplianceRecord)
+    (:to :dza-market-entry-compliance/AuditLedgerEntry)
+    (:foreign-key :dza-market-entry-compliance/complianceId))
+
+  (relation :dza-market-entry-compliance/cultureItemBelongsToCountry
+    (:from :dza-market-entry-compliance/RegionalCultureItem)
+    (:to :dza-market-entry-compliance/MarketEntryEntity)
+    (:foreign-key :dza-market-entry-compliance/cultureItemId))
+
+  (action :dza-market-entry-compliance/register-market-entry-entity
+    (:target :dza-market-entry-compliance/MarketEntryEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry entity record with initial NIF assignment and sets the phase to registration."))
+
+  (action :dza-market-entry-compliance/verify-nif-number
+    (:target :dza-market-entry-compliance/MarketEntryEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Verifies the entity's NIF against the Algerian tax registry and updates the nifVerified flag."))
+
+  (action :dza-market-entry-compliance/advance-market-entry-phase
+    (:target :dza-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions an entity to the next phase in the market-entry lifecycle, enforcing entry and exit criteria."))
+
+  (action :dza-market-entry-compliance/record-statute-compliance
+    (:target :dza-market-entry-compliance/StatuteComplianceRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates or updates a statute compliance record for an entity, citing the source URL and retrieval timestamp."))
+
+  (action :dza-market-entry-compliance/append-audit-ledger-entry
+    (:target :dza-market-entry-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable entry to the compliance audit ledger recording a state transition or governance decision."))
+
+  (action :dza-market-entry-compliance/ingest-culture-catalog-item
+    (:target :dza-market-entry-compliance/RegionalCultureItem)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Adds a new item to the regional-culture catalog with mandatory source provenance and retrieval timestamp."))
+
+)
